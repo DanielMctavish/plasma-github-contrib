@@ -9,7 +9,7 @@ Widget (plasmoid) que mostra o gráfico de contribuições do GitHub na área de
 - Dia atual com contorno claro; dias futuros da semana em cinza.
 - Tooltip com a data, o número de contribuições e os repositórios com commits naquele dia (inclusive privados).
 - Quadrados verdes com efeito de vidro, sem o fundo padrão do Plasma.
-- Atualiza ao iniciar e a cada hora; offline, mostra o último resultado em cache.
+- Atualiza ao iniciar e a cada minuto; offline, mostra o último resultado em cache.
 
 ## Requisitos
 

@@ -191,7 +191,7 @@ PlasmoidItem {
     }
 
     Timer {
-        interval: 60 * 60 * 1000
+        interval: 60 * 1000  // atualiza a cada 1 minuto
         running: true
         repeat: true
         triggeredOnStart: true

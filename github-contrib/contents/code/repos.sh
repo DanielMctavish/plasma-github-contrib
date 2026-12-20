@@ -14,6 +14,14 @@ WEEKS=53
 
 mkdir -p "$DIR"
 
+# Se outra execução ainda está buscando (a primeira leva minutos), não começa
+# outra por cima: só devolve o que já está em cache.
+exec 9> "$DIR/.lock"
+if ! flock -n 9; then
+    cat "$DIR"/*.tsv 2>/dev/null
+    exit 0
+fi
+
 LOGIN="$($GH api user --jq .login 2>/dev/null)"
 
 if [ -n "$LOGIN" ]; then
