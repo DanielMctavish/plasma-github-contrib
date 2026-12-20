@@ -9,10 +9,15 @@ import org.kde.kirigami as Kirigami
 PlasmoidItem {
     id: root
 
+    // Sem o fundo padrão do Plasma: só os quadrados sobre o papel de parede.
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+
     property var weeks: []
     property int total: 0
     property string login: ""
     property string errorText: ""
+    // Commits por dia e repositório: { "2026-12-20": { "dono/repo": 3 } }
+    property var reposByDay: ({})
     // Data de hoje ("2026-12-20"), atualizada a cada busca.
     property string today: ""
     // Rótulos de mês e de dia da semana. Desligados: só o gráfico.
@@ -21,10 +26,12 @@ PlasmoidItem {
 
     // Caminho do script dentro do pacote. Chamado via sh porque a instalação
     // pode perder o bit de execução.
-    readonly property string fetchCommand: {
-        const path = decodeURIComponent(Qt.resolvedUrl("../code/fetch.sh").toString().replace(/^file:\/\//, ""));
+    function scriptCommand(name) {
+        const path = decodeURIComponent(Qt.resolvedUrl("../code/" + name).toString().replace(/^file:\/\//, ""));
         return "sh '" + path.replace(/'/g, "'\\''") + "'";
     }
+    readonly property string fetchCommand: scriptCommand("fetch.sh")
+    readonly property string reposCommand: scriptCommand("repos.sh")
 
     // Tema escuro = texto claro.
     readonly property bool darkTheme: Kirigami.Theme.textColor.hslLightness > 0.5
@@ -127,8 +134,47 @@ PlasmoidItem {
         }
     }
 
+    // Saída do repos.sh: uma linha por commit, "<data/hora>\t<dono/repo>".
+    // O dia é o da data do próprio commit (os 10 primeiros caracteres).
+    function parseRepos(stdout) {
+        if (!stdout)
+            return;
+        const map = {};
+        for (const line of stdout.split("\n")) {
+            const tab = line.indexOf("\t");
+            if (tab < 10)
+                continue;
+            const date = line.substring(0, 10);
+            const repo = line.substring(tab + 1).trim();
+            if (!map[date])
+                map[date] = {};
+            map[date][repo] = (map[date][repo] || 0) + 1;
+        }
+        reposByDay = map;
+    }
+
+    // Texto do tooltip: a data e, embaixo, os repositórios com commits no dia.
+    function dayDetails(iso) {
+        let text = toDate(iso).toLocaleDateString(Qt.locale(), Locale.LongFormat);
+        const repos = reposByDay[iso];
+        if (!repos)
+            return text;
+        const names = Object.keys(repos).sort((a, b) => repos[b] - repos[a]);
+        const prefix = login + "/";
+        for (const name of names.slice(0, 6)) {
+            // Esconde o dono quando o repositório é do próprio usuário.
+            const label = name.startsWith(prefix) ? name.substring(prefix.length) : name;
+            text += "\n" + label + ": " + repos[name] + (repos[name] === 1 ? " commit" : " commits");
+        }
+        if (names.length > 6)
+            text += "\n+ " + (names.length - 6) + " repositórios";
+        return text;
+    }
+
     function refresh() {
         executable.connectSource(fetchCommand);
+        // Mais lento (busca de commits); chega depois e completa os tooltips.
+        executable.connectSource(reposCommand);
     }
 
     Plasma5Support.DataSource {
@@ -137,7 +183,10 @@ PlasmoidItem {
         connectedSources: []
         onNewData: (source, data) => {
             disconnectSource(source);
-            root.parse(data["stdout"]);
+            if (source === root.reposCommand)
+                root.parseRepos(data["stdout"]);
+            else
+                root.parse(data["stdout"]);
         }
     }
 
@@ -228,16 +277,49 @@ PlasmoidItem {
                                     height: Math.max(1, area.py(modelData.weekday + 1) - y - area.gap)
                                     mainText: modelData.contributionLevel === "FUTURE" ? "Dia futuro"
                                               : root.countText(modelData.contributionCount)
-                                    subText: root.toDate(modelData.date).toLocaleDateString(Qt.locale(), Locale.LongFormat)
+                                    subText: root.dayDetails(modelData.date)
 
+                                    readonly property color baseColor: root.levelColor(modelData.contributionLevel)
+                                    // Efeito de vidro só nos dias com contribuição.
+                                    readonly property bool glass: modelData.contributionCount > 0
+                                    readonly property real corner: Math.max(1, Math.round(Math.min(width, height) * 0.18))
+
+                                    // Corpo: no vidro, degradê do tom claro (topo) ao escuro (base).
                                     Rectangle {
                                         anchors.fill: parent
-                                        radius: Math.max(1, Math.round(Math.min(width, height) * 0.18))
-                                        color: root.levelColor(day.modelData.contributionLevel)
-                                        // Contorno claro marcando o dia de hoje.
-                                        border.width: day.modelData.date === root.today
-                                                      ? Math.max(1, Math.round(area.step * 0.1)) : 0
-                                        border.color: Kirigami.Theme.textColor
+                                        radius: day.corner
+                                        color: day.baseColor
+                                        gradient: day.glass ? glassBody : null
+
+                                        Gradient {
+                                            id: glassBody
+                                            // Levemente transparente: deixa o fundo aparecer através do vidro.
+                                            GradientStop { position: 0.0; color: Qt.alpha(Qt.lighter(day.baseColor, 1.2), 0.8) }
+                                            GradientStop { position: 1.0; color: Qt.alpha(Qt.darker(day.baseColor, 1.15), 0.7) }
+                                        }
+                                    }
+
+                                    // Reflexo suave: brilho que some aos poucos até o meio.
+                                    Rectangle {
+                                        visible: day.glass
+                                        anchors.fill: parent
+                                        radius: day.corner
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.22) }
+                                            GradientStop { position: 0.55; color: Qt.rgba(1, 1, 1, 0.0) }
+                                            GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
+                                        }
+                                    }
+
+                                    // Borda: fio claro no vidro; contorno forte no dia de hoje.
+                                    Rectangle {
+                                        readonly property bool isToday: day.modelData.date === root.today
+                                        anchors.fill: parent
+                                        radius: day.corner
+                                        color: "transparent"
+                                        visible: isToday || day.glass
+                                        border.width: isToday ? Math.max(1, Math.round(area.step * 0.1)) : 1
+                                        border.color: isToday ? Kirigami.Theme.textColor : Qt.rgba(1, 1, 1, 0.3)
                                     }
                                 }
                             }

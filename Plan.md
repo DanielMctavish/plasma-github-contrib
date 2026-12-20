@@ -83,7 +83,9 @@ plasmoidviewer -a ./github-contrib
 ## Fase 5: Interação e acabamento ✅
 
 * **Só o gráfico:** sem rodapé e sem texto. Quadrados sempre perfeitos, com o lado calculado pela altura do widget (7 linhas). Se as 53 semanas não cabem na largura, mostra só as semanas mais recentes que cabem.
-* **Tooltip** ao passar o mouse: data e número de contribuições (`PlasmaCore.ToolTipArea`, que já detecta o hover sozinho).
+* **Tooltip** ao passar o mouse: data, número de contribuições e repositórios com commits no dia (`PlasmaCore.ToolTipArea`, que já detecta o hover sozinho).
+* **Repositórios por dia:** `contents/code/repos.sh` usa a busca de commits (`search/commits`), porque a `contributionsCollection` esconde os repositórios privados como "contribuições restritas". Cache por semana em `~/.cache/gh-contrib-repos/`.
+* **Visual:** quadrados verdes com efeito de vidro (transparência leve, brilho suave no topo) e sem o fundo padrão do Plasma (`Plasmoid.backgroundHints: NoBackground`).
 * **Dias sem contribuição:** preto profundo (`#06080a`) no tema escuro, `#ebedf0` no claro.
 * **Rótulos** de mês e de dia (Seg/Qua/Sex): implementados, mas desligados (`showLabels: false` em `main.qml`).
 * **Texto de estado:** "Carregando…" ou a mensagem de erro aparecem só enquanto não há gráfico.
