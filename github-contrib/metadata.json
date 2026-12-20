@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "com.github.contribgraph",
+        "Name": "GitHub Contributions",
+        "Name[pt_BR]": "Contribuições do GitHub",
+        "Description": "Shows your GitHub contribution graph on the desktop",
+        "Description[pt_BR]": "Mostra o gráfico de contribuições do GitHub na área de trabalho",
+        "Icon": "vcs-commit",
+        "Category": "Online Services",
+        "Version": "0.1.0",
+        "License": "GPL-3.0-or-later"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
